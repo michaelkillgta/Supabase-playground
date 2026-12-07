@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Placeholders only. These match .env.example so the app stays in
+      # demo mode and the build does not call a real Supabase project.
+      NEXT_PUBLIC_SUPABASE_URL: https://your-project.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: your-anon-key-here
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: |
+          if node -e 'const p=require("./package.json"); if(!p.scripts||!p.scripts.lint) process.exit(1)'; then
+            if [ -f .eslintrc ] || [ -f .eslintrc.js ] || [ -f .eslintrc.cjs ] || [ -f .eslintrc.json ] || [ -f .eslintrc.yml ] || [ -f .eslintrc.yaml ] || [ -f eslint.config.js ] || [ -f eslint.config.mjs ] || [ -f eslint.config.cjs ] || [ -f eslint.config.ts ] || node -e 'const p=require("./package.json"); if(!p.eslintConfig) process.exit(1)'; then
+              npm run lint
+            else
+              echo "Lint script exists but ESLint is not configured; skipping."
+            fi
+          else
+            echo "No lint script configured; skipping."
+          fi
+
+      - name: Build
+        run: npm run build
